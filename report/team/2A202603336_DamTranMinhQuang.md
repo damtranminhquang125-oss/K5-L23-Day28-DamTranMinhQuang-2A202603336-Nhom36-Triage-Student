@@ -1,0 +1,20 @@
+# Báo cáo cá nhân · Day 28
+
+- MSSV: `2A202603336`
+- Họ và tên: Đàm Trần Minh Quang
+- Mã nhóm và vai trò: `NHOM36` (Nhóm 36) — **P1 · Trưởng đánh giá** (phụ trách trọn **T2–T3**, tham gia **T4** ca `#1–10` và phản biện chéo `#11–20`)
+
+## Việc đã thực hiện
+
+- **T1 (Khởi động):** Kiểm tra thiết lập và xác nhận giao thức đánh giá của `evalkit` (`BEV IoU ≥ 0,3`, khớp tham lam theo IoU, không xét class, gộp micro).
+- **T2 (Tái lập số liệu — `ket-qua/metrics_repro.md`):** Chạy `python -m evalkit --metrics all --v1` và `python -m evalkit --metrics all`; lập bảng so sánh số đo của nhóm với số công bố của đội mô hình (`v1` và `v2`, gộp và theo từng sequence `sequence_01`–`sequence_05`, kèm tử số/mẫu số); thử đổi từng yếu tố đơn lẻ (`--iou`, `--consecutive-idsw`, gộp micro/macro, khớp theo class).
+- **T3 (Cắt lát & thời gian — `ket-qua/slices.md`):** Cắt recall `v1` và `v2` theo khoảng cách BEV (`0–10`, `10–20`, `20–30`, `> 30 m`), `class 1–5`, số điểm LiDAR (`< 8`, `8–40`, `> 40` điểm), vị trí trong sequence, vùng gần khoảng đứt dữ liệu (`ego = null`) và lát chéo khoảng cách × số điểm; lập bảng mật độ episode theo frame quanh khoảng đứt và rút giả thuyết cho T4.
+- **T4 (Phân loại mẫu 40 episode — `ket-qua/triage.json`):** Hoàn tất phân loại nháp kèm bằng chứng có số từ `student_pack/` cho trọn **10/10** episode `#1–10` của mẫu `NHOM36` (kết quả nháp trong `local/triage_quang_1_10.json` và `local/t4_quang_1_10.md`: `MDL = 6`, `LBL = 3`, `SNS = 1`, `PRC = 0`) và phản biện chéo **10/10** episode `#11–20` của Nguyễn Quốc Hưng (`MDL = 4`, `LBL = 3`, `SNS = 3`, vượt mức yêu cầu ≥ 5 ca) để Hưng (`P2`) tổng hợp vào `ket-qua/triage.json` / `error_triage.html`.
+- **T7 (Trình bày):** Trình bày slide 2 (số liệu tái lập) và slide 3 (cắt lát) từ `ket-qua/present.pdf`.
+
+## Kiểm chứng và điều đã học
+
+- **Kết quả đã kiểm và cách kiểm:** Chạy `python local/p1_eval.py` trên gói `student_pack/` và đối chiếu chéo với `evalkit` cùng các bảng `labels.csv`, `predictions.csv`, `predictions_v1.csv`, `support.csv`, `ego.json`:
+  - **Tái lập giao thức & độ nhạy (T2):** Khớp chính xác số công bố của đội mô hình dưới giao thức mặc định (`BEV IoU ≥ 0,3`, khớp tham lam bỏ qua class, gộp micro 5 sequence): `v1` đạt Recall `83,4% (5683/6816)`, Precision `96,8% (5683/5869)`, IDSW `49`, Frag `207`; `v2` đạt Recall `79,8% (5438/6816)`, Precision `95,9% (5438/5673)`, IDSW `94`, Frag `225` (chênh lệch v2 − v1: `-3,6 điểm %` tương ứng `-245 TP`, IDSW `+45`, Frag `+18`). Khi bật `--consecutive-idsw`, IDSW giảm còn `27` (v1) và `51` (v2), cho thấy gần một nửa số ca đổi ID đi kèm đoạn mất dấu trước đó; khi bật khớp theo class (`class-aware`), Recall v2 giảm `-0,9 điểm %` (`79,8% → 78,9%`) mạnh hơn v1 (`-0,3 điểm %`, `83,4% → 83,1%`); quét lưới `--iou` (`0,1; 0,3; 0,5; 0,7`) giữ nguyên kết luận Recall v2 thấp hơn v1 và IDSW v2 tăng gần gấp đôi.
+  - **Cắt lát đa chiều & chuỗi thời gian (T3):** Riêng Class 5 sụt từ `84,5% (441/522)` xuống `44,3% (231/522)` (`-40,2 điểm %`, mất `210/245 TP = 85,7%` tổng mức hụt), trong khi Class 1–4 gộp chung chỉ biến động nhẹ từ `83,3% (5242/6294)` xuống `82,7% (5207/6294)` (`-0,6 điểm %`). Ở vùng thuận lợi `Gần & đủ điểm (d < 20 m, pts ≥ 20)`, Recall vẫn tụt `-6,4 điểm %` (`97,4% (1513/1553)` → `91,0% (1414/1553)`), đồng thời lát `10–20 m` giảm `-8,4 điểm %` (`89,2% → 80,8%`), bác bỏ việc quy kết toàn bộ suy giảm v2 cho vùng ít điểm hay khoảng đứt `ego = null` (`sequence_01` không có gap sau frame đầu vẫn giảm `-4,9 điểm %`: `86,1% → 81,2%`; chỉ `sequence_03` có mật độ track lỗi gần gap cao hơn ngoài gap: `13,12` vs `8,19` ở v2). Dù Recall Class 1–4 ổn định, IDSW lại tăng vọt ở Class 1 (`39 → 66`) và Class 4 (`2 → 11`); kiểm tra mẫu T4 cho thấy v2 vừa tráo ID các xe song song dù hộp detector giống hệt v1, vừa cắt ngắn `~40%` chiều dài xe tải Class 3 so với GT và v1.
+- **Điều đã học:** Không thể kết luận nguyên nhân suy giảm chỉ từ một con số recall gộp; cần đọc đủ tử số/mẫu số, đối chiếu theo từng lát (đặc biệt tách điều kiện đủ điểm LiDAR/gần xe khỏi vùng thưa điểm/xa và vùng khoảng đứt) và dùng đơn vị episode để tránh bị đánh lừa bởi một vài track dài lỗi nhiều frame liên tiếp.
