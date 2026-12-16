@@ -1,0 +1,52 @@
+# Tính năng CVAT cần có — Nhóm 36 (`NHOM36`, nâng cao · tùy chọn)
+
+Danh sách gồm **6 tính năng** xuất phát trực tiếp từ các lỗi Nhóm 36 gặp trong `metrics_repro.md`, `slices.md`, `triage.json` và `fixes.csv`. Các tính năng đều ưu tiên căn cứ LiDAR/động học, **không** gợi ý sửa nhãn cho khớp dự đoán mô hình.
+
+## A. Danh sách tính năng đề xuất (+4 điểm cộng)
+
+| # | Tính năng | Vấn đề cụ thể (seq / track / episode, kèm số) | Hành vi mong muốn trong CVAT (ai bấm gì, thấy gì, khi nào cảnh báo) | Ưu tiên và lý do | Đo trước / sau bằng gì |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Kiểm tra lệch frame sau khoảng đứt (`ego = null`)** *(đã làm)* | Ngay sau gap `f21` (`dt = 2000 ms`), đoạn `f22–30` của `sequence_03` bị lệch nhãn sớm `+1` frame (`3/40` ca `PRC`: `#32, #36, #38`; đỉnh `67` episode ở `f22`; mật độ track lỗi/frame `v2` là `13,12` gần gap vs `8,19` ngoài gap; tỷ lệ khớp nhảy từ `8/118` lên `109/118` ở `v2` và `110/118` ở `v1` khi dịch `+1`). | Khi **QA / annotator** bấm **Save** hoặc **Finish job**, CVAT tự đánh dấu các frame `ego = null` trên timeline và quét cửa sổ sau mỗi gap với độ dịch `d ∈ {-1, 0, +1}` so với cụm điểm LiDAR BEV. Nếu `d = ±1` làm tỉ lệ hộp chứa điểm tăng `≥ 20 điểm %`, CVAT hiện biểu ngữ đỏ **chặn đóng job**, chỉ rõ `seq`, khoảng frame và khuyến nghị dịch timestamp thay vì sửa/xóa từng hộp. | **P0 (Cao nhất)** — một lỗi đồng bộ đơn lẻ làm sai hàng loạt (`78` hộp nhãn `0` điểm ở `f22–30`) và kéo cả `v1` lẫn `v2` sụt mạnh nếu không chặn trước khi đóng job. | Số job lọt lỗi lệch frame sau QA (`1/12` gap → `0/12`); thời gian phát hiện lỗi lệch frame (từ rà thủ công nhiều phút xuống `< 1 s`). |
+| 2 | **Cảnh báo hộp `0` điểm có tách vùng mù sector & che khuất** *(đã làm)* | Lát `0 điểm LiDAR` có `649` hộp (`Recall` `7,1% (46/649)` ở `v1`, `6,9% (45/649)` ở `v2`), nhưng chỉ `35` hộp (`7` track, dòng 1–7 `fixes.csv`) là hộp ma cần xóa; còn `14/40` ca mẫu là `SNS` (4 dải sector mù `0–6` điểm vs trung vị `109–347` ở `seq_01, 03, 04, 05` và che khuất `#25, #35`). | Trong thẻ **QA Panel**, khi annotator bấm **Check empty boxes** (hoặc lúc đóng job), CVAT tô vùng cung góc LiDAR mất điểm màu xám và chia hộp `0` điểm thành 4 nhóm riêng: **Lệch frame (`PRC`)**, **Vùng mù sector (`SNS` — không báo xóa)**, **Bị che/xa**, và **Nghi hộp ma (`LBL`)**. Cảnh báo xóa chỉ bật cho nhóm nghi hộp ma (`0` điểm trong hộp, `≤ 1` điểm vùng mở rộng `+0,5 m`, ngoài vùng mù/gap). | **P0 (Cao nhất)** — ngăn lỗi nghiêm trọng là **xóa nhầm** vật thể thật bị khuất hoặc nằm trong vùng mù cảm biến (`SNS`), đồng thời bắt đúng hộp ma (`LBL`). | Số hộp `0` điểm phải rà tay (`649` → `152`, giảm `76,6%`); số ca xóa nhầm hộp `SNS`/`PRC` (`0` ca); tỉ lệ bắt đúng track hộp ma. |
+| 3 | **Chặn hộp nhãn trùng lặp (`BEV IoU > 0,5`) trong cùng frame** *(đã làm)* | Nhóm phải xóa `25` hộp trùng (`9` đoạn, dòng 8–16 `fixes.csv`) có `BEV IoU = 0,72–0,995`, gồm cụm `sequence_05` `L1490/L1459` và `sequence_01` `L1350/L1385/L1434` (`3/40` ca mẫu: `#02, #20, #21`). | Ngay khi **annotator** vẽ/kéo một cuboid chồng lên cuboid khác cùng frame với `BEV IoU > 0,5` (hoặc khi bấm **Finish job**), CVAT tô viền vàng hai hộp, hiện giá trị `IoU`, số điểm LiDAR và nút nhảy nhanh **Prev/Next conflict** kèm tùy chọn **Delete shorter / Merge**; không cho đóng job nếu còn cặp `IoU > 0,7` chưa xác nhận. | **P1 (Cao)** — lỗi dễ gặp khi nối job hoặc vẽ đè 2 track, gây trực tiếp lỗi `id`/`cls` giả và làm sai mẫu số recall. | Số cặp hộp trùng `IoU > 0,5` còn sót sau QA (so với `33` cặp trên 5 sequence ban đầu); tỉ lệ bắt các hộp trùng đã sửa (`25/25`). |
+| 4 | **Kiểm tra nhất quán `class` theo track & kích thước cuboid 3D** *(đã làm)* | Khi bật khớp theo class (`class-aware`), Recall `v2` tụt `79,8% → 78,9%` (`-0,9 điểm %`); `3/40` ca `cls` mẫu (`#13, #15, #21`) đều là `LBL`; `fixes.csv` dòng 17–24 sửa `74` hộp/`8` track (xe con `4,19–4,44 m` và xe buýt `10,46–10,55 m` gán nhầm `cls=2`; `sequence_01` `L1182` và `sequence_03` `L1130` nhảy class giữa chừng). | Khi annotator đổi `label/class` ở một keyframe hoặc lưu track, CVAT bật hộp thoại **“Áp dụng cho cả track hay chỉ từ frame này?”**; khi đóng job, tự cảnh báo nếu (a) một track có `> 1` class, hoặc (b) trung vị chiều dài `l` của track nằm ngoài dải chuẩn lớp (`cls 1–5`). | **P1 (Cao)** — sửa 1 lỗi `class` ảnh hưởng trọn cả track (trung bình `9,25` hộp/track ở 8 track đã sửa) và làm sạch tín hiệu `class-aware`. | Số track nhảy class hoặc lệch dải `l` còn sót sau QA; tỉ lệ phát hiện trước khi bàn giao (`8/8` track đã sửa). |
+| 5 | **Phát hiện tráo ID theo cặp & gợi ý gộp track đứt (bù `ego`)** *(đã làm)* | `IDSW` tăng `49 → 94` (`--consecutive-idsw`: `27 → 51`); trong mẫu có `4/16` ca `id` là `LBL` (`#02, #06, #08, #20`), gồm cặp tráo ID `sequence_01` `L1324/L1329` tại `f38` (bước nhảy bù ego `7,57 m` vs `3,6 m/frame`, `#08`), `sequence_05` `L1423/L1427` tại `f33` (`#06`), và 2 cặp đứt ID `sequence_02` `L1172+L1212` (`0,08 m`), `L1198+L1217` (`0,40 m`). | Trong thanh **Track Health**, CVAT tính vận tốc bù `ego` giữa các frame liền kề (bỏ qua frame `ego = null` và đoạn đã báo lệch frame). Khi phát hiện 2 track gần nhau đổi chéo khớp quỹ đạo tốt hơn giữ nguyên, hoặc track A kết thúc ở `f-1` sát track B bắt đầu ở `f` (`≤ 1,5 m`, `Δyaw ≤ 15°`, tỉ lệ cỡ `≤ 1,3`), CVAT hiện nút **Jump to frame** và gợi ý **Swap tails** / **Merge** sau khi người kiểm duyệt. | **P1 (Cao)** — tách/gộp thủ công dễ nhầm ID, đặc biệt ở giao lộ/xe đi song song; sửa đúng giúp loại `IDSW` giả khỏi điểm chấm tracker. | Số điểm tráo ID và cặp đứt ID bị sót khi đóng job; số cảnh báo nhiễu phải xem (giảm từ `231` nhảy bước thô xuống `4` điểm tráo cặp + `9` vọt vận tốc). |
+| 6 | **Cảnh báo cụm điểm LiDAR dày chưa gán nhãn (bắt sót nhãn)** *(đề xuất)* | `2/4` ca `fp` trong mẫu là `LBL` (`#39` `04-fp-P20161-21`, `#40` `05-fp-P20128-12`): xe thật có `226–1.023` điểm LiDAR nhưng bị sót nhãn hoàn toàn; 6 thao tác của `fixes.csv` không có `add_label` nên không sửa được. | Khi QA bấm **Scan unlabelled clusters**, CVAT chạy phân cụm Euclidean/DBSCAN thuần trên điểm LiDAR (đã loại mặt đất và điểm đã nằm trong cuboid nhãn) — **không** dùng dự đoán mô hình. Nếu một cụm xuất hiện `≥ 3` frame liên tiếp, kích thước tương đương vật thể giao thông và có `≥ 50` điểm, CVAT vẽ vòng tròn nét đứt xanh dương để annotator kiểm và tạo cuboid mới. | **P2 (Trung bình)** — bổ sung nốt khoảng trống mà kiểm tra chỉ dựa trên cuboid sẵn có không bắt được (nhãn thiếu hoàn toàn), tránh đánh oan `fp` cho mô hình. | Số vật thể thật `≥ 50` điểm bị sót nhãn trên 100 frame; thời gian rà `fp` giả khi đánh giá mô hình. |
+
+---
+
+## B. Tính năng đã làm (+6 điểm cộng)
+
+- **Tên tính năng:** **Cổng kiểm tra QA tự động trước khi đóng job CVAT** — [`src/tinh-nang/cvat_preclose_qa.py`](../src/tinh-nang/cvat_preclose_qa.py) (hiện thực đồng thời các bộ kiểm cốt lõi của **Tính năng #1–#5** trong bảng trên; hướng dẫn chi tiết tại [`src/tinh-nang/README.md`](../src/tinh-nang/README.md)).
+- **Nguyên tắc dữ liệu:** Chỉ dùng Python chuẩn, `numpy` và `evalkit` có sẵn; chỉ đọc `labels.csv`, `support.csv`, `ego.json`, `bev_points.json`/`.js` (**hoàn toàn độc lập dự đoán `v1`/`v2`**). Mặc định chỉ in bảng tổng hợp (không in tọa độ hộp hay ảnh) để tuân thủ bảo mật dữ liệu; thêm `--details` khi kiểm tra cục bộ từng `seq / track / frame`.
+- **Cách chạy (4 dòng, từ thư mục gốc repo):**
+
+```sh
+python src/tinh-nang/cvat_preclose_qa.py
+python src/tinh-nang/cvat_preclose_qa.py --compare-fixes ket-qua/fixes.csv
+python src/tinh-nang/cvat_preclose_qa.py --seq sequence_03
+python src/tinh-nang/cvat_preclose_qa.py --details
+```
+
+- **Số liệu đo hiệu quả thực tế (trên 5 sequence · 300 frame · 6.816 hộp nhãn):**
+  - **Tốc độ:** chạy trọn `5` sequence (`6.816` hộp) trong **`~0,71 s`** (`~0,14 s` cho riêng `sequence_03`), so với `~20 phút` rà soát thủ công ở chặng T5.
+  - **Chặn lệch frame (`PRC`):** bắt đúng **`1/12`** khoảng đứt (`sequence_03`, `f22–f30` sau gap `f21`), tỉ lệ hộp nhãn chứa `≥ 1` điểm BEV tăng từ **`30/118 (25,4%)`** (`d=0`) lên **`72/118 (61,0%)`** (`d=+1`, **`+35,6 điểm %`**); **`0`** cảnh báo giả trên `11` khoảng đứt còn lại.
+  - **Tách hộp `0` điểm (chống xóa nhầm):** trên **`649`** hộp `0` điểm, công cụ tự động tách riêng **`78`** hộp lệch frame (`PRC`) và **`312`** hộp nằm trong vùng mù sector (`SNS`, đúng `4` sequence `01, 03, 04, 05`; `0` ở `02`) — loại ngay **`390/649 (60,1%)`** hộp không được xóa, cùng **`107`** hộp bị che/xa — thu gọn hàng đợi nghi hộp ma xuống còn **`152` hộp (`30` track)**, giảm **`76,6%`** khối lượng rà tay.
+  - **Đối chiếu mức phủ với `ket-qua/fixes.csv` (30 thao tác đã xác nhận):**
+
+| Nhóm lỗi trong `fixes.csv` | Công cụ bắt được | Tổng cảnh báo toàn gói |
+| --- | ---: | ---: |
+| Hộp ma (dòng 1–7) | **`7/7` track** (`33/35` hộp) | `152` hộp (`30` track) |
+| Hộp trùng `BEV IoU > 0,5` (dòng 8–16) | **`25/25` hộp** | `33` cặp |
+| Sai / nhảy `class` (dòng 17–24) | **`8/8` track** | `32` track |
+| Điểm tách tráo ID theo cặp (`split`) | **`2/2` điểm** | `4` điểm (`2` cặp: `seq_01`, `seq_05`) + `9` vọt vận tốc |
+| Cặp đứt ID gốc (`merge`) | **`2/2` cặp** | `10` cặp ứng viên |
+
+- **Đã chạy được đến đâu:**
+  - Chạy trực tiếp, lặp lại được trên toàn bộ `student_pack/` (hỗ trợ cả `bev_points.json` và fallback `bev_points.js`), có thể chọn riêng từng sequence (`--seq`), xuất tóm tắt JSON (`--json-summary`), đối chiếu `fixes.csv` (`--compare-fixes`), và in chi tiết cục bộ (`--details`).
+- **Chưa làm được gì (giới hạn):**
+  - Chưa đóng gói thành plugin giao diện web gắn trực tiếp vào máy chủ CVAT (hiện chạy dạng CLI trước khi đóng job).
+  - Chưa hiện thực **Tính năng #6** (không bắt được vật thể thật sót nhãn hoàn toàn như `04-fp-P20161-21`, `05-fp-P20128-12` vì không dùng dự đoán mô hình và chưa phân cụm điểm LiDAR ngoài hộp nhãn).
+  - Bỏ qua `2/35` hộp của các track hộp ma khi hộp đi xa quá ngưỡng `40 m` (nhưng vẫn bắt đủ `7/7` track để QA kiểm cả track).
+  - Kiểm tra che khuất dùng hình chiếu góc phương vị 2D BEV (chưa xét chiều cao `z, h` 3D) và dải chiều dài theo class (`CLASS_LEN_RANGE`) đang đặt cố định; vẫn còn cảnh báo dương tính giả ở nhóm `Class` (`32` track) và `0-Ma` (`30` track), nên mọi cảnh báo đều yêu cầu người kiểm duyệt trước khi sửa/xóa.
+- **Trình diễn / Video demo (≤ 2 phút):** Nhóm có thể chạy trực tiếp 3 lệnh đầu ở mục **Cách chạy** (tổng thời gian thực thi `< 2 s`) khi coach yêu cầu kiểm chứng tại chỗ *(chưa đính kèm video/ảnh quay màn hình trong Git để tuân thủ quy định bảo mật dữ liệu VinFast)*.
