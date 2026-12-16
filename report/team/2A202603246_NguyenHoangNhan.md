@@ -1,19 +1,17 @@
 # Báo cáo cá nhân · Day 28
 
-- MSSV: `2A202603246`
-- Họ và tên: Nguyễn Hoàng Nhân
-- Mã nhóm và vai trò: `NHOM36` (Nhóm 36) — **P4 · Trưởng báo cáo** (phụ trách T6 theo [TEAM.md](../../TEAM.md))
+- **MSSV:** `2A202603246`
+- **Họ và tên:** Nguyễn Hoàng Nhân
+- **Nhóm / vai trò:** `NHOM36` — **P4 · Trưởng báo cáo**
 
-## Việc đã thực hiện / phần được phân công
+## Phần việc phụ trách và đầu ra
 
-- T6 giao P4 tổng hợp báo cáo nhóm một trang, ghi quyết định Release / Hold / Rework và chuẩn bị 5 slide; theo phân công, P4 trình bày slide 1 và 5.
-- Trong hồ sơ hiện có [group_report.md](./group_report.md), [decision.md](../../ket-qua/decision.md) và [present.pdf](../../ket-qua/present.pdf). Bản báo cáo này tổng hợp các kết quả được ghi trong những tệp đó cùng [metrics_repro.md](../../ket-qua/metrics_repro.md) và [slices.md](../../ket-qua/slices.md); sự hiện diện của tệp không tự xác nhận ai đã trực tiếp tạo hoặc kiểm chứng chúng.
-- Phần tổng hợp tập trung vào so sánh recall, recall có trọng số theo class, phân bố nguyên nhân trong mẫu 40 episode và điều kiện cần trước khi phát hành. Không tự gán cho cá nhân việc phân loại episode hay sửa nhãn do TEAM.md phân công cho thành viên khác.
+Theo phân công trong [TEAM.md](../../TEAM.md), P4 phụ trách chặng T6: tổng hợp báo cáo nhóm, lập quyết định Release / Hold / Rework và chuẩn bị 5 slide. Các đầu ra T6 hiện có trong repo là [báo cáo nhóm](./group_report.md), [quyết định](../../ket-qua/decision.md) và [slide trình bày](../../ket-qua/present.pdf). Nội dung tổng hợp sử dụng kết quả đánh giá và cắt lát do P1 ghi trong [metrics_repro.md](../../ket-qua/metrics_repro.md) và [slices.md](../../ket-qua/slices.md), cùng thống kê mẫu trong báo cáo nhóm.
 
-## Kiểm chứng và điều đã học
+## Kiểm chứng và điều rút ra
 
-Theo số liệu đã ghi trong hồ sơ nhóm, recall thường giảm từ `83,4% (5683/6816)` ở v1 xuống `79,8% (5438/6816)` ở v2, tức `-3,6` điểm phần trăm. Khi gán trọng số `2` cho Class 4 và Class 5, recall có trọng số được báo cáo giảm từ `83,5% (7231/8658)` xuống `78,1% (6762/8658)`, tức `-5,4` điểm phần trăm. Class 5 là lát giảm mạnh nhất: `84,5% (441/522)` xuống `44,3% (231/522)`. Vì vậy hồ sơ nhóm đề xuất **Rework** mô hình v2, đồng thời xử lý các vấn đề nhãn và đồng bộ đã nêu trước khi đánh giá phát hành lại.
+Theo các bảng kết quả trong hồ sơ nhóm, recall gộp giảm từ `83,4% (5683/6816)` ở v1 xuống `79,8% (5438/6816)` ở v2, giảm `3,6` điểm phần trăm. Khi gán trọng số `2` cho Class 4 và Class 5, recall có trọng số được báo cáo giảm từ `83,5% (7231/8658)` xuống `78,1% (6762/8658)`, giảm `5,4` điểm phần trăm. Class 5 giảm mạnh nhất: `84,5% (441/522)` xuống `44,3% (231/522)`. Các kết quả này hỗ trợ quyết định **Rework** đối với v2; báo cáo nhóm cũng yêu cầu xử lý các vấn đề nhãn và đồng bộ dữ liệu trước khi đánh giá phát hành lại.
 
-Điều rút ra từ việc tổng hợp là recall gộp có thể che khuất mức suy giảm nghiêm trọng ở một class; cần báo cáo tử số/mẫu số theo class, nêu rõ cách chọn trọng số và trình bày IDSW riêng. Mẫu 40 episode mô tả các ca được lấy mẫu, nhưng không thể dùng trực tiếp tỷ lệ nguyên nhân trong mẫu để quy phần trăm suy giảm recall trên toàn tập.
+Mẫu 40 episode được báo cáo gồm `14 MDL`, `14 SNS`, `9 LBL` và `3 PRC`. Đây là phân bố nguyên nhân trong mẫu đã chọn, không phải tỷ lệ nguyên nhân của toàn bộ tập và không thể dùng trực tiếp để phân bổ mức giảm recall. Bài học rút ra là cần đọc chỉ số theo từng class kèm tử số/mẫu số, trình bày IDSW riêng và nêu giới hạn của cách lấy mẫu thay vì chỉ dựa vào recall gộp.
 
-**Lưu ý xác nhận cá nhân:** Nội dung trên là bản nháp dựa trên hồ sơ đang có trong repo, không phải nhật ký xác nhận các thao tác cá nhân. Trước khi nộp, hãy sửa mục “Việc đã thực hiện” cho đúng phần bạn thực sự làm và chỉ giữ các kết quả bạn đã tự kiểm tra hoặc có thể giải trình. Gói `student_pack/` không có trong danh sách tệp hiện tại nên các số liệu nguồn chưa được tái xác minh độc lập ở đây.
+**Phạm vi kiểm chứng:** Các số liệu trên được trích từ những tệp kết quả đang có trong repo; báo cáo này không khẳng định đã tái chạy evalkit trên gói dữ liệu nguồn. Cần đối chiếu dữ liệu nguồn nếu muốn xác nhận độc lập các số liệu.
